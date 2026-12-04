@@ -1,0 +1,2806 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFF7EE">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="今天吃啥">
+<meta name="mobile-web-app-capable" content="yes">
+<title>今天吃啥 · 随机菜单</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8D%9C%3C/text%3E%3C/svg%3E">
+
+<style>
+/* ============================================================
+   0. 设计变量
+   ============================================================ */
+:root{
+  --bg:        #FFF7EE;
+  --bg-2:      #FFEFE0;
+  --card:      #FFFFFF;
+  --ink:       #2A1E17;
+  --ink-2:     #6B5B4E;
+  --ink-3:     #A08D7C;
+  --line:      rgba(42,30,23,.09);
+  --accent:    #FF5A3C;
+  --accent-2:  #FFB03A;
+  --mint:      #2FBF8F;
+  --blue:      #4C8DFF;
+
+  --r-lg: 24px;
+  --r-md: 18px;
+  --r-sm: 12px;
+
+  --sh-sm: 0 4px 14px rgba(140, 90, 40, .08);
+  --sh-md: 0 12px 30px rgba(140, 90, 40, .12);
+  --sh-lg: 0 24px 60px rgba(120, 70, 30, .18);
+
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+
+/* ============================================================
+   1. 基础
+   ============================================================ */
+*{ box-sizing:border-box; margin:0; padding:0; }
+
+html{ -webkit-text-size-adjust:100%; }
+
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB",
+              "Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+  color:var(--ink);
+  background:var(--bg);
+  min-height:100dvh;
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+  -webkit-tap-highlight-color:transparent;
+}
+
+button{ font-family:inherit; color:inherit; cursor:pointer; }
+input{ font-family:inherit; }
+
+::selection{ background:rgba(255,90,60,.18); }
+
+/* 背景光斑：暖橙 + 蜜桃 */
+.bg-orbs{
+  position:fixed; inset:0; z-index:-1; overflow:hidden; pointer-events:none;
+}
+.bg-orbs i{
+  position:absolute; display:block; border-radius:50%;
+  filter:blur(56px); opacity:.55;
+}
+.bg-orbs i:nth-child(1){ width:320px; height:320px; background:#FFD3A8; top:-120px; right:-90px; }
+.bg-orbs i:nth-child(2){ width:280px; height:280px; background:#FFC2D1; top:38%; left:-140px; opacity:.42; }
+.bg-orbs i:nth-child(3){ width:260px; height:260px; background:#FFE7A8; bottom:-60px; right:-80px; opacity:.5; }
+
+/* ============================================================
+   2. 布局骨架
+   ============================================================ */
+.app{
+  position:relative; z-index:1;
+  width:100%; max-width:480px;
+  min-height:100dvh;
+  margin:0 auto;
+  padding:0 18px;
+  display:flex; flex-direction:column;
+}
+
+.views{ flex:1; padding-bottom:calc(104px + var(--safe-b)); }
+
+.view{ display:none; }
+.view.is-active{ display:block; animation:fadeUp .28s ease both; }
+
+@keyframes fadeUp{
+  from{ opacity:0; transform:translateY(8px); }
+  to  { opacity:1; transform:none; }
+}
+
+/* ============================================================
+   3. 顶栏
+   ============================================================ */
+.topbar{
+  display:flex; align-items:center; justify-content:space-between;
+  padding:16px 0 8px;
+}
+.brand{ display:flex; align-items:center; gap:10px; }
+.brand-mark{
+  width:42px; height:42px; display:grid; place-items:center;
+  font-size:21px; border-radius:14px;
+  background:linear-gradient(150deg,#fff,#FFF3E4);
+  box-shadow:var(--sh-sm), inset 0 0 0 1px rgba(255,255,255,.9);
+}
+.brand-text strong{ display:block; font-size:15px; font-weight:800; letter-spacing:.01em; }
+.brand-text small{ display:block; font-size:11px; color:var(--ink-3); font-weight:600; margin-top:1px; }
+
+.icon-btn{
+  width:42px; height:42px; border-radius:14px;
+  background:#fff; border:1px solid var(--line);
+  font-size:17px; line-height:1;
+  box-shadow:var(--sh-sm);
+  transition:transform .15s ease;
+}
+.icon-btn:active{ transform:scale(.94); }
+
+/* ============================================================
+   4. 首页 Hero
+   ============================================================ */
+.hero{ padding:14px 2px 4px; }
+.pill{
+  display:inline-flex; align-items:center; gap:6px;
+  padding:7px 13px; border-radius:999px;
+  background:#fff; box-shadow:var(--sh-sm);
+  font-size:12px; font-weight:700; color:var(--ink-2);
+}
+.hero h1{
+  margin:14px 0 8px;
+  font-size:clamp(31px, 9vw, 40px);
+  line-height:1.14;
+  font-weight:900;
+  letter-spacing:-.022em;
+}
+.hero h1 .grad{
+  background:linear-gradient(115deg,#FF7A45 10%,#FF3D6E 60%,#FF9E3D 100%);
+  -webkit-background-clip:text; background-clip:text;
+  color:transparent;
+}
+.hero-sub{ font-size:13.5px; color:var(--ink-2); font-weight:500; }
+.hero-sub b{ color:var(--ink); font-weight:800; }
+
+/* ============================================================
+   5. 转盘
+   ============================================================ */
+.wheel-wrap{
+  position:relative;
+  display:grid; justify-items:center;
+  padding:22px 0 4px;
+}
+.wheel{
+  position:relative;
+  width:236px; height:236px;
+  border:none; background:none; padding:0;
+  border-radius:50%;
+  transition:transform .18s ease;
+}
+.wheel:active{ transform:scale(.97); }
+
+/* 背后的光晕 */
+.wheel::before{
+  content:""; position:absolute; inset:-22px; border-radius:50%;
+  background:radial-gradient(circle, rgba(255,150,80,.38), rgba(255,150,80,0) 68%);
+  filter:blur(4px);
+}
+
+.wheel-disc{
+  position:absolute; inset:0; border-radius:50%;
+  background:repeating-conic-gradient(from -15deg,
+              #FFD9A8 0deg 15deg, #FFC489 15deg 30deg);
+  box-shadow:
+    inset 0 0 0 7px #fff,
+    0 18px 40px rgba(255,120,60,.26),
+    0 2px 0 rgba(255,255,255,.8) inset;
+  will-change:transform;
+}
+.wheel.spin .wheel-disc{ animation:spinWheel .72s cubic-bezier(.22,.68,.3,1) both; }
+
+@keyframes spinWheel{
+  0%  { transform:rotate(0deg); }
+  100%{ transform:rotate(1080deg); }
+}
+
+/* 中心白盘 */
+.wheel-face{
+  position:absolute; inset:16%;
+  border-radius:50%;
+  background:linear-gradient(160deg,#fff,#FFF8F0);
+  box-shadow:0 10px 22px rgba(150,90,40,.16), inset 0 0 0 1px #fff;
+  display:grid; place-content:center; gap:2px; text-align:center;
+}
+.wheel-emoji{ font-size:40px; line-height:1.05; }
+.wheel-label{ font-size:11.5px; font-weight:800; color:var(--ink-3); letter-spacing:.1em; }
+
+/* 环绕的小食物：只做轻微上下浮动，避免整圈旋转导致表情倒过来 */
+.orbit{ position:absolute; inset:0; pointer-events:none; }
+.orbit i{
+  position:absolute; left:50%; top:50%;
+  transform:rotate(var(--a)) translateY(-128px);
+  font-style:normal;
+}
+.orbit i b{
+  position:absolute; left:0; top:0;
+  transform:translate(-50%,-50%) rotate(calc(-1 * var(--a)));
+  font-weight:400; line-height:1;
+}
+.orbit i b span{
+  display:block; font-size:19px;
+  animation:floaty 4.6s ease-in-out infinite;
+  animation-delay:var(--d, 0s);
+}
+@keyframes floaty{
+  0%, 100%{ transform:translateY(-4px); }
+  50%     { transform:translateY(4px); }
+}
+
+.wheel-hint{
+  margin-top:14px; font-size:12.5px; color:var(--ink-3); font-weight:600;
+}
+
+/* ============================================================
+   6. 分类胶囊
+   ============================================================ */
+.chips-scroll{
+  margin:6px -18px 0; padding:0 18px;
+  overflow-x:auto; -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+}
+.chips-scroll::-webkit-scrollbar{ display:none; }
+
+.chips{ display:flex; gap:8px; padding:8px 0; }
+
+.chip{
+  flex:0 0 auto;
+  display:inline-flex; align-items:center; gap:5px;
+  padding:9px 15px; border-radius:999px;
+  background:#fff; border:1px solid var(--line);
+  font-size:13px; font-weight:700; color:var(--ink-2);
+  white-space:nowrap;
+  transition:background .18s, color .18s, transform .15s;
+}
+.chip:active{ transform:scale(.96); }
+.chip.is-on{ background:var(--ink); color:#fff; border-color:var(--ink); box-shadow:0 8px 18px rgba(42,30,23,.18); }
+.chip b{ font-size:10.5px; font-weight:700; opacity:.5; }
+.chip.is-on b{ opacity:.65; }
+
+/* 口味筛选行 */
+.taste-row{
+  display:flex; align-items:center; gap:10px;
+  margin-top:2px; padding:2px 2px 0;
+}
+.taste-label{
+  flex:0 0 auto;
+  font-size:11px; font-weight:800; color:var(--ink-3);
+  letter-spacing:.1em;
+}
+.taste-row .chips{ flex-wrap:wrap; padding:4px 0; gap:6px; }
+.chip.sm{ padding:6px 11px; font-size:12px; }
+
+/* ============================================================
+   7. 通用卡片
+   ============================================================ */
+.card{
+  background:var(--card);
+  border-radius:var(--r-lg);
+  box-shadow:var(--sh-sm);
+  border:1px solid rgba(255,255,255,.9);
+}
+
+/* 上次结果 */
+.last-card{
+  display:flex; align-items:center; gap:12px;
+  padding:14px 16px; margin-top:14px;
+}
+.last-card .lc-emoji{
+  width:44px; height:44px; border-radius:14px;
+  display:grid; place-items:center; font-size:22px;
+  background:linear-gradient(150deg,#FFF3E4,#FFE7D0);
+}
+.last-card .lc-main{ flex:1; min-width:0; }
+.last-card .lc-main small{ display:block; font-size:11px; color:var(--ink-3); font-weight:700; }
+.last-card .lc-main strong{ display:block; font-size:15px; font-weight:800; margin-top:2px;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.last-card .lc-tag{
+  font-size:11px; font-weight:700; color:var(--ink-3);
+  background:#F7F1EA; padding:5px 9px; border-radius:8px;
+}
+
+/* 统计条 */
+.stat-row{
+  display:grid; grid-template-columns:repeat(3,1fr);
+  gap:10px; margin-top:14px;
+}
+.stat{
+  background:#fff; border-radius:var(--r-md);
+  padding:13px 8px; text-align:center;
+  border:1px solid var(--line);
+}
+.stat b{
+  display:block; font-size:19px; font-weight:900; letter-spacing:-.01em;
+  padding:0 4px;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.stat span{ display:block; font-size:11px; color:var(--ink-3); font-weight:700; margin-top:2px; }
+
+/* ============================================================
+   8. 页面标题 / 搜索
+   ============================================================ */
+.page-head{
+  display:flex; align-items:center; justify-content:space-between;
+  padding:18px 2px 12px;
+}
+.page-head h2{ font-size:22px; font-weight:900; letter-spacing:-.02em; }
+.head-actions{ display:flex; gap:8px; }
+.btn-soft{
+  padding:9px 14px; border-radius:12px; border:1px solid var(--line);
+  background:#fff; font-size:13px; font-weight:800; color:var(--ink-2);
+  box-shadow:var(--sh-sm);
+}
+.btn-soft:active{ transform:scale(.96); }
+
+.search{
+  display:flex; align-items:center; gap:8px;
+  background:#fff; border:1px solid var(--line); border-radius:14px;
+  padding:11px 14px; margin-bottom:4px;
+}
+.search span{ font-size:14px; opacity:.55; }
+.search input{
+  flex:1; border:none; outline:none; background:none;
+  font-size:14px; color:var(--ink);
+}
+.search input::placeholder{ color:var(--ink-3); }
+
+/* ============================================================
+   9. 菜品列表
+   ============================================================ */
+.dish-list{ display:flex; flex-direction:column; gap:9px; padding-top:6px; }
+
+.dish{
+  display:flex; align-items:center; gap:12px;
+  background:#fff; border:1px solid var(--line);
+  border-radius:var(--r-md); padding:11px 12px;
+  transition:transform .15s ease, box-shadow .2s;
+}
+.dish:active{ transform:scale(.985); }
+
+.dish-emoji{
+  width:44px; height:44px; flex:0 0 auto;
+  display:grid; place-items:center; font-size:22px;
+  border-radius:13px; background:linear-gradient(150deg,#FFF6EC,#FFEAD8);
+}
+.dish-main{ flex:1; min-width:0; }
+.dish-main strong{
+  display:block; font-size:15px; font-weight:800;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.dish-meta{
+  display:flex; align-items:center; gap:7px;
+  font-size:11.5px; color:var(--ink-3); font-weight:700; margin-top:3px;
+  flex-wrap:wrap;
+}
+.dtag{
+  font-style:normal; font-size:10.5px; font-weight:700;
+  padding:1px 6px; border-radius:5px;
+  background:#F6EFE6; color:#A08D7C;
+}
+.dots{ display:inline-flex; gap:3px; }
+.dots i{ width:4px; height:4px; border-radius:50%; background:#E4D9CD; display:block; }
+.dots i.on{ background:var(--accent); }
+
+.dish-del{
+  width:32px; height:32px; flex:0 0 auto;
+  border-radius:10px; border:none; background:#FBF3EC;
+  color:#C4A891; font-size:13px;
+}
+.dish-del:active{ background:#FFE3DA; color:var(--accent); }
+
+/* 空状态 */
+.empty{
+  text-align:center; padding:48px 20px; color:var(--ink-3);
+}
+.empty .big{ font-size:46px; display:block; margin-bottom:10px; }
+.empty p{ font-size:13.5px; font-weight:600; line-height:1.7; }
+.empty button{ margin-top:16px; }
+
+/* ============================================================
+   10. 设置页
+   ============================================================ */
+.panel{ padding:6px 0; margin-top:14px; }
+.panel-title{
+  font-size:12px; font-weight:800; color:var(--ink-3);
+  letter-spacing:.12em; padding:0 6px 8px;
+}
+.list-card{ padding:4px 0; overflow:hidden; }
+
+.row{
+  display:flex; align-items:center; gap:12px;
+  padding:14px 16px;
+  border-bottom:1px solid var(--line);
+}
+.row:last-child{ border-bottom:none; }
+.row .r-ico{ width:22px; text-align:center; font-size:16px; }
+.row .r-main{ flex:1; }
+.row .r-main strong{ display:block; font-size:14px; font-weight:700; }
+.row .r-main small{ display:block; font-size:11.5px; color:var(--ink-3); margin-top:1px; }
+.row.btn-row{ cursor:pointer; }
+.row.btn-row:active{ background:#FFFBF6; }
+
+/* 开关 */
+.sw{
+  width:46px; height:27px; border-radius:999px; background:#E7DED4;
+  position:relative; flex:0 0 auto; transition:background .22s;
+}
+.sw::after{
+  content:""; position:absolute; top:3px; left:3px;
+  width:21px; height:21px; border-radius:50%; background:#fff;
+  box-shadow:0 2px 6px rgba(0,0,0,.18);
+  transition:transform .22s cubic-bezier(.3,.8,.4,1);
+}
+.row[aria-pressed="true"] .sw{ background:var(--mint); }
+.row[aria-pressed="true"] .sw::after{ transform:translateX(19px); }
+
+.foot-note{
+  text-align:center; color:var(--ink-3); font-size:11.5px;
+  line-height:1.9; padding:22px 10px 6px;
+}
+
+/* ============================================================
+   11. 底部导航
+   ============================================================ */
+.tabbar{
+  position:fixed; left:50%; bottom:0; transform:translateX(-50%);
+  width:min(480px, 100%); z-index:30;
+  display:flex; gap:4px;
+  padding:8px 12px calc(8px + var(--safe-b));
+  background:rgba(255,250,244,.9);
+  backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+  border-top:1px solid var(--line);
+  border-radius:22px 22px 0 0;
+}
+.tabbar button{
+  flex:1; display:grid; place-items:center; gap:1px;
+  background:none; border:none; padding:7px 0; border-radius:14px;
+  font-size:19px; color:var(--ink-3);
+  transition:background .2s, color .2s;
+}
+.tabbar button span{ font-size:10.5px; font-weight:800; letter-spacing:.02em; }
+.tabbar button.is-active{
+  color:var(--ink);
+  background:#fff;
+  box-shadow:0 6px 16px rgba(150,100,50,.12);
+}
+
+/* 悬浮添加按钮 */
+.fab{
+  position:fixed; z-index:31;
+  right:18px; bottom:calc(92px + var(--safe-b));
+  width:56px; height:56px; border-radius:50%;
+  border:none;
+  background:linear-gradient(150deg,#FF7A45,#FF4E62);
+  color:#fff; font-size:26px; font-weight:300; line-height:1;
+  box-shadow:0 14px 30px rgba(255,80,60,.38);
+  display:none;
+  transition:transform .16s ease;
+}
+.fab:active{ transform:scale(.92); }
+.fab.is-show{ display:block; animation:popIn .24s ease both; }
+@media (min-width:520px){ .fab{ right:calc(50% - 240px + 18px); } }
+
+@keyframes popIn{
+  from{ transform:scale(.5); opacity:0; }
+  to  { transform:scale(1); opacity:1; }
+}
+
+/* ============================================================
+   12. 抽签浮层
+   ============================================================ */
+.picker{
+  position:fixed; inset:0; z-index:50;
+  display:grid; place-items:center;
+  padding:22px;
+  opacity:0; visibility:hidden;
+  transition:opacity .25s ease, visibility .25s;
+}
+.picker.is-open{ opacity:1; visibility:visible; }
+.picker-bg{
+  position:absolute; inset:0;
+  background:rgba(44,26,14,.52);
+  backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+}
+.picker-card{
+  position:relative;
+  width:min(100%, 380px);
+  background:linear-gradient(180deg,#fff,#FFFBF6);
+  border-radius:28px;
+  padding:26px 22px 22px;
+  text-align:center;
+  box-shadow:var(--sh-lg);
+  transform:translateY(14px) scale(.97);
+  transition:transform .3s cubic-bezier(.2,.9,.3,1.2);
+}
+.picker.is-open .picker-card{ transform:none; }
+
+.picker-close{
+  position:absolute; top:12px; right:12px;
+  width:34px; height:34px; border-radius:50%;
+  border:none; background:#F6EFE7; color:var(--ink-3);
+  font-size:14px;
+}
+
+.picker-kicker{
+  font-size:12px; font-weight:800; color:var(--ink-3);
+  letter-spacing:.16em;
+}
+
+.reel{
+  min-height:168px;
+  display:grid; place-content:center; justify-items:center; gap:6px;
+  padding:10px 0 6px;
+}
+.reel-emoji{ font-size:64px; line-height:1; }
+.reel-name{
+  font-size:27px; font-weight:900; letter-spacing:-.02em;
+  max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.reel.is-done .reel-emoji{ animation:pop .5s cubic-bezier(.2,.9,.3,1.4) both; }
+.reel.is-done .reel-name{ animation:pop .5s .05s cubic-bezier(.2,.9,.3,1.4) both; }
+
+@keyframes pop{
+  0%  { transform:scale(.6); opacity:.4; }
+  60% { transform:scale(1.08); opacity:1; }
+  100%{ transform:scale(1); }
+}
+
+.result-line{
+  font-size:13.5px; color:var(--ink-2); font-weight:600;
+  min-height:20px; padding:0 6px;
+}
+
+.picker-actions{
+  display:flex; gap:10px; margin-top:18px;
+  opacity:0; transform:translateY(8px);
+  pointer-events:none;
+  transition:opacity .25s, transform .25s;
+}
+.picker-actions.is-show{ opacity:1; transform:none; pointer-events:auto; }
+
+.btn-primary, .btn-ghost{
+  flex:1; padding:14px 10px; border-radius:15px;
+  font-size:14.5px; font-weight:800; border:none;
+}
+.btn-primary{
+  background:linear-gradient(150deg,#FF7A45,#FF4E62);
+  color:#fff; box-shadow:0 12px 24px rgba(255,80,60,.32);
+}
+.btn-primary:active{ transform:scale(.97); }
+.btn-ghost{
+  background:#F6EFE7; color:var(--ink-2);
+}
+.btn-ghost:active{ transform:scale(.97); }
+
+/* ============================================================
+   13. 添加/编辑 底部弹层
+   ============================================================ */
+.sheet{
+  position:fixed; inset:0; z-index:60;
+  display:flex; align-items:flex-end; justify-content:center;
+  opacity:0; visibility:hidden;
+  transition:opacity .25s ease, visibility .25s;
+}
+.sheet.is-open{ opacity:1; visibility:visible; }
+.sheet-bg{
+  position:absolute; inset:0; background:rgba(44,26,14,.45);
+  backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px);
+}
+.sheet-panel{
+  position:relative;
+  width:min(100%, 480px);
+  max-height:88dvh; overflow-y:auto;
+  background:#fff;
+  border-radius:26px 26px 0 0;
+  padding:10px 20px calc(22px + var(--safe-b));
+  transform:translateY(100%);
+  transition:transform .32s cubic-bezier(.22,.9,.3,1);
+}
+.sheet.is-open .sheet-panel{ transform:none; }
+
+.sheet-grab{
+  width:38px; height:4px; border-radius:99px;
+  background:#EADFD2; margin:0 auto 14px;
+}
+.sheet-panel h3{ font-size:19px; font-weight:900; margin-bottom:14px; }
+
+.field{ margin-bottom:14px; }
+.field > label, .field > span.label{
+  display:block; font-size:12px; font-weight:800; color:var(--ink-3);
+  letter-spacing:.08em; margin-bottom:7px;
+}
+.field input[type="text"]{
+  width:100%; padding:13px 14px;
+  border:1px solid var(--line); border-radius:14px;
+  background:#FFFDFA; font-size:15px; outline:none;
+  transition:border-color .2s, box-shadow .2s;
+}
+.field input[type="text"]:focus{
+  border-color:var(--accent);
+  box-shadow:0 0 0 3px rgba(255,90,60,.12);
+}
+
+.emoji-grid{
+  display:grid; grid-template-columns:repeat(10, 1fr); gap:6px;
+}
+.emoji-grid button{
+  aspect-ratio:1; border-radius:11px; border:1px solid transparent;
+  background:#FBF5EE; font-size:18px; line-height:1;
+  display:grid; place-items:center;
+  transition:transform .12s;
+}
+.emoji-grid button:active{ transform:scale(.88); }
+.emoji-grid button.is-on{
+  background:#FFF0E4; border-color:var(--accent);
+  box-shadow:0 0 0 2px rgba(255,90,60,.14);
+}
+
+.chips.wrap{ flex-wrap:wrap; gap:7px; }
+.chips.wrap .chip{ padding:8px 13px; font-size:12.5px; }
+
+.sheet-actions{ display:flex; gap:10px; margin-top:20px; }
+.sheet-actions button{
+  flex:1; padding:14px; border-radius:15px; border:none;
+  font-size:14.5px; font-weight:800;
+}
+#sheetCancel{ background:#F6EFE7; color:var(--ink-2); }
+#sheetSave{
+  background:linear-gradient(150deg,#FF7A45,#FF4E62); color:#fff;
+  box-shadow:0 12px 24px rgba(255,80,60,.28);
+}
+
+/* ============================================================
+   13.5 一起去吃：入口、投票页、选菜弹层
+   ============================================================ */
+.vote-entry{
+  display:flex; align-items:center; gap:12px;
+  width:100%; margin-top:14px; padding:14px 16px;
+  border:1px dashed rgba(255,90,60,.35);
+  background:linear-gradient(150deg,#FFF3EA,#FFE9E0);
+  text-align:left;
+  transition:transform .16s ease;
+}
+.vote-entry:active{ transform:scale(.985); }
+.ve-emoji{
+  width:44px; height:44px; flex:0 0 auto;
+  display:grid; place-items:center; font-size:22px;
+  border-radius:14px; background:#fff;
+  box-shadow:0 4px 12px rgba(200,110,60,.16);
+}
+.ve-main{ flex:1; min-width:0; }
+.ve-main strong{ display:block; font-size:14.5px; font-weight:800; }
+.ve-main small{
+  display:block; font-size:11.5px; color:var(--ink-3);
+  font-weight:600; margin-top:2px; line-height:1.5;
+}
+.ve-arrow{ color:var(--ink-3); font-size:20px; }
+
+/* 投票页 */
+.pollpage{
+  position:fixed; inset:0; z-index:55;
+  width:min(480px, 100%); margin:0 auto;
+  display:flex; flex-direction:column;
+  background:var(--bg);
+  opacity:0; visibility:hidden; transform:translateY(18px);
+  transition:opacity .24s ease, transform .24s ease, visibility .24s;
+}
+.pollpage.is-open{ opacity:1; visibility:visible; transform:none; }
+
+.poll-head{
+  display:flex; align-items:center; gap:10px;
+  padding:12px 14px;
+  background:rgba(255,250,244,.94);
+  backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line);
+}
+.poll-title{ flex:1; text-align:center; min-width:0; }
+.poll-title strong{
+  display:block; font-size:15px; font-weight:900;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.poll-title small{ display:block; font-size:11px; color:var(--ink-3); font-weight:700; margin-top:1px; }
+
+.poll-body{ flex:1; overflow-y:auto; padding:14px 16px 24px; }
+.poll-tip{
+  text-align:center; font-size:12.5px; color:var(--ink-3);
+  font-weight:700; margin:2px 0 14px;
+}
+.poll-list{ display:flex; flex-direction:column; gap:10px; }
+
+.poll-item{
+  position:relative;
+  display:flex; align-items:center; gap:12px;
+  padding:15px 14px 17px;
+  background:#fff; border:1px solid var(--line);
+  border-radius:16px; text-align:left;
+  overflow:hidden;
+  transition:transform .15s ease, border-color .2s, box-shadow .2s;
+}
+.poll-item:active{ transform:scale(.985); }
+.poll-item.is-voted{
+  border-color:var(--accent);
+  box-shadow:0 0 0 2px rgba(255,90,60,.13);
+}
+.pi-emoji{ font-size:24px; flex:0 0 auto; }
+.pi-name{
+  flex:1; min-width:0; font-size:15px; font-weight:800;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.pi-count{
+  flex:0 0 auto; font-size:14px; font-weight:900;
+  color:var(--ink-3); font-variant-numeric:tabular-nums;
+}
+.poll-item.is-voted .pi-count{ color:var(--accent); }
+.pi-bar{
+  position:absolute; left:0; right:0; bottom:0; height:4px;
+  background:#F4ECE3;
+}
+.pi-bar i{
+  display:block; height:100%; width:0;
+  background:linear-gradient(90deg,#FF9A5A,#FF4E62);
+  transition:width .45s cubic-bezier(.2,.9,.3,1);
+}
+.poll-result{
+  margin-top:16px; padding:15px;
+  border-radius:15px; background:#FFF0E6;
+  font-size:13.5px; font-weight:700; color:#8A4B22;
+  text-align:center; line-height:1.65;
+}
+.poll-foot{
+  display:flex; gap:10px;
+  padding:12px 16px calc(12px + var(--safe-b));
+  border-top:1px solid var(--line);
+  background:rgba(255,250,244,.96);
+  backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+}
+.poll-foot button{
+  flex:1; padding:13px; border-radius:14px; border:none;
+  font-size:14px; font-weight:800;
+}
+#pollMergeBtn{ background:#F6EFE7; color:var(--ink-2); }
+#pollSendBtn{ background:linear-gradient(150deg,#FF7A45,#FF4E62); color:#fff; box-shadow:0 10px 22px rgba(255,80,60,.24); }
+#pollSendBtn:disabled{ background:#E9DED3; box-shadow:none; color:#B3A294; }
+
+/* 选菜列表 */
+.sheet-desc{
+  font-size:12.5px; color:var(--ink-3); font-weight:600;
+  line-height:1.65; margin:-6px 0 14px;
+}
+.pick-list{ max-height:46dvh; overflow-y:auto; margin-bottom:4px; }
+.pick-row{
+  display:flex; align-items:center; gap:10px;
+  padding:11px 12px; border-radius:12px;
+  background:#FBF6F0; margin-bottom:7px;
+  font-size:14px; font-weight:700;
+  transition:background .15s;
+}
+.pick-row .p-emoji{ font-size:18px; }
+.pick-row .p-name{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pick-row .p-check{
+  width:20px; height:20px; flex:0 0 auto;
+  border-radius:50%; border:2px solid #D9CCC0;
+  display:grid; place-items:center;
+  font-size:11px; color:#fff; font-weight:900;
+  transition:background .15s, border-color .15s;
+}
+.pick-row.is-on{ background:#FFF1E8; }
+.pick-row.is-on .p-check{ background:var(--accent); border-color:var(--accent); }
+
+.merge-input{
+  width:100%; padding:12px 14px;
+  border:1px solid var(--line); border-radius:14px;
+  background:#FFFDFA; font-size:12.5px; line-height:1.6;
+  outline:none; resize:vertical; min-height:110px;
+  font-family:inherit;
+}
+.merge-input:focus{ border-color:var(--accent); box-shadow:0 0 0 3px rgba(255,90,60,.1); }
+
+/* ============================================================
+   14. 提示条 / 彩带
+   ============================================================ */
+.toast{
+  position:fixed; left:50%; bottom:calc(110px + var(--safe-b));
+  transform:translate(-50%, 14px);
+  display:flex; align-items:center; gap:10px;
+  padding:12px 16px; border-radius:14px;
+  background:rgba(42,30,23,.94); color:#fff;
+  font-size:13px; font-weight:600;
+  box-shadow:0 14px 30px rgba(0,0,0,.22);
+  z-index:70;
+  opacity:0; visibility:hidden;
+  transition:opacity .22s, transform .22s, visibility .22s;
+  max-width:calc(100vw - 40px);
+}
+.toast.is-show{ opacity:1; visibility:visible; transform:translate(-50%, 0); }
+.toast button{
+  margin-left:4px; padding:5px 10px; border-radius:9px;
+  border:none; background:rgba(255,255,255,.16); color:#fff;
+  font-size:12.5px; font-weight:800;
+}
+
+#confetti{
+  position:fixed; inset:0; z-index:65;
+  pointer-events:none; width:100%; height:100%;
+}
+
+/* ============================================================
+   15. 小屏微调 & 动效偏好
+   ============================================================ */
+@media (max-width:360px){
+  .wheel{ width:208px; height:208px; }
+  .orbit i{ transform:rotate(var(--a)) translateY(-112px); }
+  .emoji-grid{ grid-template-columns:repeat(8, 1fr); }
+  .hero h1{ font-size:29px; }
+}
+
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{
+    animation-duration:.001ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.001ms !important;
+  }
+  .orbit, .orbit i b{ animation:none; }
+}
+</style>
+</head>
+
+<body>
+<div class="bg-orbs" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<div class="app">
+
+  <!-- ================= 顶栏 ================= -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">🍜</span>
+      <div class="brand-text">
+        <strong>今天吃啥</strong>
+        <small>选择困难症急救站</small>
+      </div>
+    </div>
+    <button class="icon-btn" id="btnSound" aria-label="音效开关">🔔</button>
+  </header>
+
+  <main class="views">
+
+    <!-- ================= 首页 ================= -->
+    <section class="view is-active" id="view-home">
+      <div class="hero">
+        <span class="pill">✨ 摇一摇 · 交给运气</span>
+        <h1>今天<span class="grad">吃什么</span>？</h1>
+        <p class="hero-sub">已收录 <b id="countAll">0</b> 道菜 · <span id="timeHint">该吃点什么好呢</span></p>
+      </div>
+
+      <div class="wheel-wrap">
+        <button class="wheel" id="wheelBtn" aria-label="开始随机抽签">
+          <span class="orbit" aria-hidden="true">
+            <i style="--a:0deg;--d:0s"><b><span>🍕</span></b></i>
+            <i style="--a:60deg;--d:.4s"><b><span>🍜</span></b></i>
+            <i style="--a:120deg;--d:.9s"><b><span>🍤</span></b></i>
+            <i style="--a:180deg;--d:.2s"><b><span>🥗</span></b></i>
+            <i style="--a:240deg;--d:.7s"><b><span>🍰</span></b></i>
+            <i style="--a:300deg;--d:1.1s"><b><span>🥟</span></b></i>
+          </span>
+          <span class="wheel-disc"></span>
+          <span class="wheel-face">
+            <span class="wheel-emoji" id="wheelFace">🎲</span>
+            <span class="wheel-label">点我抽</span>
+          </span>
+        </button>
+        <p class="wheel-hint" id="wheelHint">轻点圆盘，交给命运</p>
+      </div>
+
+      <div class="chips-scroll">
+        <div class="chips" id="homeChips"></div>
+      </div>
+
+      <div class="taste-row">
+        <span class="taste-label">口味</span>
+        <div class="chips" id="tasteChips"></div>
+      </div>
+
+      <div class="card last-card" id="lastCard" style="display:none">
+        <span class="lc-emoji" id="lastEmoji">🍚</span>
+        <div class="lc-main">
+          <small>上次抽到</small>
+          <strong id="lastName">—</strong>
+        </div>
+        <span class="lc-tag" id="lastCat">午饭</span>
+      </div>
+
+      <div class="stat-row">
+        <div class="stat"><b id="statDraws">0</b><span>抽过几次</span></div>
+        <div class="stat"><b id="statDishes">0</b><span>道菜待选</span></div>
+        <div class="stat"><b id="statTop">—</b><span>最常吃</span></div>
+      </div>
+
+      <!-- 一起去吃：发起投票 -->
+      <button class="card vote-entry" id="btnStartPoll" type="button">
+        <span class="ve-emoji" aria-hidden="true">👥</span>
+        <span class="ve-main">
+          <strong>一个人决定不了？</strong>
+          <small>发起投票，把链接丢到群里，少数服从多数</small>
+        </span>
+        <span class="ve-arrow" aria-hidden="true">›</span>
+      </button>
+    </section>
+
+    <!-- ================= 菜单 ================= -->
+    <section class="view" id="view-menu">
+      <div class="page-head">
+        <h2>我的菜单</h2>
+        <div class="head-actions">
+          <button class="btn-soft" id="btnDrawMenu">🎲 抽一个</button>
+          <button class="btn-soft" id="btnAddTop">＋ 添加</button>
+        </div>
+      </div>
+
+      <div class="search">
+        <span aria-hidden="true">🔍</span>
+        <input id="searchInput" type="text" placeholder="搜搜看今天想吃什么…" enterkeyhint="search">
+      </div>
+
+      <div class="chips" id="menuChips" style="flex-wrap:wrap"></div>
+
+      <div class="dish-list" id="dishList"></div>
+    </section>
+
+    <!-- ================= 设置 ================= -->
+    <section class="view" id="view-me">
+      <div class="page-head">
+        <h2>设置</h2>
+      </div>
+
+      <div class="stat-row">
+        <div class="stat"><b id="sDraws">0</b><span>累计抽签</span></div>
+        <div class="stat"><b id="sDishes">0</b><span>菜品数量</span></div>
+        <div class="stat"><b id="sTop">—</b><span>头号常客</span></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">玩法</div>
+        <div class="card list-card">
+          <div class="row" id="tgSound" role="button" tabindex="0" aria-pressed="true">
+            <span class="r-ico">🔊</span>
+            <div class="r-main"><strong>音效</strong><small>抽取时的滴答声和中奖音</small></div>
+            <span class="sw"></span>
+          </div>
+          <div class="row" id="tgHaptic" role="button" tabindex="0" aria-pressed="true">
+            <span class="r-ico">📳</span>
+            <div class="r-main"><strong>震动反馈</strong><small>手机支持时轻微震动</small></div>
+            <span class="sw"></span>
+          </div>
+          <div class="row" id="tgRepeat" role="button" tabindex="0" aria-pressed="true">
+            <span class="r-ico">🔁</span>
+            <div class="r-main"><strong>避免连着重复</strong><small>不会连续两次抽到同一道菜</small></div>
+            <span class="sw"></span>
+          </div>
+          <div class="row btn-row" id="btnShake" role="button" tabindex="0">
+            <span class="r-ico">📱</span>
+            <div class="r-main"><strong>摇一摇抽签</strong><small id="shakeState">点一下开启，摇手机就出结果</small></div>
+            <span style="color:var(--ink-3);font-size:16px">›</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">数据</div>
+        <div class="card list-card">
+          <div class="row btn-row" id="btnExport" role="button" tabindex="0">
+            <span class="r-ico">📤</span>
+            <div class="r-main"><strong>导出菜单</strong><small>存成 JSON 文件，换手机不丢</small></div>
+            <span style="color:var(--ink-3);font-size:16px">›</span>
+          </div>
+          <div class="row btn-row" id="btnImport" role="button" tabindex="0">
+            <span class="r-ico">📥</span>
+            <div class="r-main"><strong>导入菜单</strong><small>从 JSON 文件恢复</small></div>
+            <span style="color:var(--ink-3);font-size:16px">›</span>
+          </div>
+          <div class="row btn-row" id="btnPreset" role="button" tabindex="0">
+            <span class="r-ico">✨</span>
+            <div class="r-main"><strong>添加示例菜单</strong><small>一键补 19 道家常菜</small></div>
+            <span style="color:var(--ink-3);font-size:16px">›</span>
+          </div>
+          <div class="row btn-row" id="btnClear" role="button" tabindex="0">
+            <span class="r-ico">🧹</span>
+            <div class="r-main"><strong style="color:var(--accent)">清空所有菜品</strong><small>设置和历史记录会保留</small></div>
+            <span style="color:var(--ink-3);font-size:16px">›</span>
+          </div>
+        </div>
+      </div>
+
+      <p class="foot-note">
+        数据保存在本机浏览器里，不会上传任何服务器。<br>
+        添加到主屏幕后可以像 App 一样全屏使用。
+      </p>
+    </section>
+  </main>
+
+  <!-- ================= 底部导航 ================= -->
+  <nav class="tabbar">
+    <button data-view="home" class="is-active" aria-label="首页">🏠<span>首页</span></button>
+    <button data-view="menu" aria-label="菜单">📋<span>菜单</span></button>
+    <button data-view="me" aria-label="设置">⚙️<span>设置</span></button>
+  </nav>
+
+  <button class="fab" id="fabAdd" aria-label="添加菜品">＋</button>
+</div>
+
+<!-- ================= 抽签浮层 ================= -->
+<div class="picker" id="picker" aria-hidden="true">
+  <div class="picker-bg" data-close="picker"></div>
+  <div class="picker-card" role="dialog" aria-modal="true" aria-label="抽签结果">
+    <button class="picker-close" id="pickerClose" aria-label="关闭">✕</button>
+    <p class="picker-kicker" id="pickerKicker">命运正在转动</p>
+    <div class="reel" id="reel">
+      <span class="reel-emoji" id="reelEmoji">🍚</span>
+      <span class="reel-name" id="reelName">……</span>
+    </div>
+    <p class="result-line" id="resultLine">今天吃点好的吧</p>
+    <div class="picker-actions" id="pickerActions">
+      <button class="btn-ghost" id="btnAgain">再抽一次</button>
+      <button class="btn-primary" id="btnAccept">就它了！</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 一起投票页 ================= -->
+<div class="pollpage" id="pollPage" aria-hidden="true">
+  <header class="poll-head">
+    <button class="icon-btn" id="pollClose" type="button" aria-label="关闭投票">✕</button>
+    <div class="poll-title">
+      <strong id="pollTitle">今天吃什么？</strong>
+      <small id="pollMeta">还没有人投票</small>
+    </div>
+    <button class="icon-btn" id="pollShareTop" type="button" aria-label="分享投票">📤</button>
+  </header>
+
+  <div class="poll-body">
+    <p class="poll-tip">点一个你想吃的 · 少数服从多数</p>
+    <div class="poll-list" id="pollList"></div>
+    <div class="poll-result" id="pollResult" style="display:none"></div>
+  </div>
+
+  <div class="poll-foot">
+    <button id="pollMergeBtn" type="button">汇总朋友票数</button>
+    <button id="pollSendBtn" type="button">发回群里</button>
+  </div>
+</div>
+
+<!-- ================= 添加 / 编辑 弹层 ================= -->
+<div class="sheet" id="sheet" aria-hidden="true">
+  <div class="sheet-bg" data-close="sheet"></div>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="添加菜品">
+    <div class="sheet-grab"></div>
+    <h3 id="sheetTitle">添加一道菜</h3>
+
+    <div class="field">
+      <label for="fName">菜名</label>
+      <input id="fName" type="text" maxlength="20" placeholder="例如：番茄炒蛋" autocomplete="off">
+    </div>
+
+    <div class="field">
+      <span class="label">图标</span>
+      <div class="emoji-grid" id="fEmoji"></div>
+    </div>
+
+    <div class="field">
+      <span class="label">分类</span>
+      <div class="chips wrap" id="fCat"></div>
+    </div>
+
+    <div class="field">
+      <span class="label">口味标签（可多选，抽签时能据此筛选）</span>
+      <div class="chips wrap" id="fTags"></div>
+    </div>
+
+    <div class="field">
+      <span class="label">出场率（想多吃点就调高）</span>
+      <div class="chips wrap" id="fWeight"></div>
+    </div>
+
+    <div class="sheet-actions">
+      <button id="sheetCancel">取消</button>
+      <button id="sheetSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 发起投票 弹层 ================= -->
+<div class="sheet" id="pollSheet" aria-hidden="true">
+  <div class="sheet-bg" data-close="pollSheet"></div>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="发起投票">
+    <div class="sheet-grab"></div>
+    <h3>发起投票</h3>
+    <p class="sheet-desc">勾选 2–8 道菜，生成链接发给朋友，票数最多的就吃它。</p>
+    <div class="pick-list" id="pollPickList"></div>
+    <div class="sheet-actions">
+      <button id="pollPickCancel" type="button">取消</button>
+      <button class="btn-primary" id="pollPickGo" type="button">生成投票链接</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 汇总投票 弹层 ================= -->
+<div class="sheet" id="mergeSheet" aria-hidden="true">
+  <div class="sheet-bg" data-close="mergeSheet"></div>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="汇总投票">
+    <div class="sheet-grab"></div>
+    <h3>汇总朋友的投票</h3>
+    <p class="sheet-desc">把朋友发回的链接或投票码贴进来，一行一条，重复的票会自动去重。</p>
+    <textarea id="mergeInput" class="merge-input" rows="6" placeholder="粘贴投票链接…" spellcheck="false"></textarea>
+    <div class="sheet-actions">
+      <button id="mergeCancel" type="button">取消</button>
+      <button class="btn-primary" id="mergeGo" type="button">开始汇总</button>
+    </div>
+  </div>
+</div>
+
+<canvas id="confetti" aria-hidden="true"></canvas>
+<div class="toast" id="toast"></div>
+
+<input type="file" id="fileImport" accept="application/json,.json" hidden>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ==========================================================
+     一、常量与数据
+     ========================================================== */
+  var KEY = 'chishenme.v1';
+
+  // 分类定义
+  var CATS = [
+    { id:'breakfast', name:'早饭', emoji:'🥐' },
+    { id:'lunch',     name:'午饭', emoji:'🍱' },
+    { id:'dinner',    name:'晚饭', emoji:'🍲' },
+    { id:'night',     name:'夜宵', emoji:'🍢' }
+  ];
+  var CAT_MAP = {};
+  CATS.forEach(function(c){ CAT_MAP[c.id] = c; });
+
+  // 口味标签定义（可多选）
+  var TAGS = [
+    { id:'spicy', name:'辣',   emoji:'🌶️' },
+    { id:'light', name:'清淡', emoji:'🥗' },
+    { id:'veg',   name:'素食', emoji:'🌱' }
+  ];
+  var TAG_MAP = {};
+  TAGS.forEach(function(t){ TAG_MAP[t.id] = t; });
+
+  // 可选图标
+  var EMOJIS = ['🍚','🍜','🍝','🍕','🍔','🍟','🥟','🍤','🍗','🥘',
+                '🍲','🥗','🌮','🍣','🍱','🍛','🥩','🍳','🥞','🍰'];
+
+  // 初始示例菜单（tags：辣 / 清淡 / 素食）
+  var PRESETS = [
+    { name:'小笼包',      emoji:'🥟', cat:'breakfast', w:2, tags:[] },
+    { name:'豆浆油条',    emoji:'🥖', cat:'breakfast', w:2, tags:['veg'] },
+    { name:'皮蛋瘦肉粥',  emoji:'🥣', cat:'breakfast', w:1, tags:['light'] },
+    { name:'三明治',      emoji:'🥪', cat:'breakfast', w:1, tags:['light'] },
+    { name:'番茄炒蛋',    emoji:'🍳', cat:'lunch',     w:2, tags:['light'] },
+    { name:'宫保鸡丁',    emoji:'🍗', cat:'lunch',     w:2, tags:['spicy'] },
+    { name:'牛肉面',      emoji:'🍜', cat:'lunch',     w:2, tags:[] },
+    { name:'黄焖鸡米饭',  emoji:'🍚', cat:'lunch',     w:2, tags:[] },
+    { name:'麻辣烫',      emoji:'🌶️', cat:'lunch',     w:1, tags:['spicy'] },
+    { name:'轻食沙拉',    emoji:'🥗', cat:'lunch',     w:1, tags:['light','veg'] },
+    { name:'火锅',        emoji:'🍲', cat:'dinner',    w:3, tags:['spicy'] },
+    { name:'烤肉',        emoji:'🥩', cat:'dinner',    w:2, tags:[] },
+    { name:'酸菜鱼',      emoji:'🐟', cat:'dinner',    w:2, tags:['spicy'] },
+    { name:'蛋炒饭',      emoji:'🍚', cat:'dinner',    w:1, tags:['light'] },
+    { name:'水饺',        emoji:'🥟', cat:'dinner',    w:1, tags:[] },
+    { name:'烧烤',        emoji:'🍢', cat:'night',     w:2, tags:['spicy'] },
+    { name:'炸鸡啤酒',    emoji:'🍗', cat:'night',     w:2, tags:[] },
+    { name:'小龙虾',      emoji:'🦞', cat:'night',     w:1, tags:['spicy'] },
+    { name:'关东煮',      emoji:'🍢', cat:'night',     w:1, tags:['light'] }
+  ];
+
+  // 抽到之后的随机吐槽
+  var LINES = {
+    all:       ['命运说：就它了！','别犹豫了，再想菜就凉了','这是宇宙帮你选的 🍚','今天也要好好吃饭呀'],
+    breakfast: ['早餐吃好，一天都有力气','早起的人配得上好吃的'],
+    lunch:       ['午饭时间，冲！','吃饱了才有力气摸鱼'],
+    dinner:     ['今天辛苦了，吃点好的','晚饭是一天的奖赏 🍲'],
+    night:      ['深夜放毒，罪恶感拉满','夜宵虽好，可不要贪吃哦']
+  };
+
+  /* ==========================================================
+     二、状态读写（localStorage）
+     ========================================================== */
+  var loadedState = loadState();
+  var state = loadedState || defaultState();
+
+  function defaultState(){
+    return {
+      dishes: PRESETS.map(function(p){
+        return {
+          id: uid(), name:p.name, emoji:p.emoji, cat:p.cat, w:p.w,
+          tags: (p.tags || []).slice()
+        };
+      }),
+      history: [],
+      draws: 0,
+      settings: { sound:true, haptic:true, avoidRepeat:true }
+    };
+  }
+
+  function loadState(){
+    try{
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return null;
+      var s = JSON.parse(raw);
+      if (!s || !Array.isArray(s.dishes)) return null;
+
+      s.dishes = s.dishes.filter(function(d){ return d && d.name; }).map(function(d){
+        return {
+          id: d.id || uid(),
+          name: String(d.name).slice(0, 20),
+          emoji: d.emoji || '🍚',
+          cat: CAT_MAP[d.cat] ? d.cat : 'lunch',
+          w: clamp(parseInt(d.w, 10) || 1, 1, 3),
+          tags: Array.isArray(d.tags)
+                  ? d.tags.filter(function(t){ return !!TAG_MAP[t]; })
+                  : []
+        };
+      });
+      s.history = Array.isArray(s.history) ? s.history.slice(0, 40) : [];
+      s.draws = Math.max(0, parseInt(s.draws, 10) || 0);
+      s.settings = Object.assign(
+        { sound:true, haptic:true, avoidRepeat:true },
+        s.settings || {}
+      );
+      return s;
+    }catch(e){
+      return null;
+    }
+  }
+
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){ /* 隐私模式忽略 */ }
+  }
+
+  /* ==========================================================
+     三、小工具
+     ========================================================== */
+  function uid(){
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+  function clamp(n, a, b){ return Math.max(a, Math.min(b, n)); }
+  function esc(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[c];
+    });
+  }
+  function $(sel, root){ return (root || document).querySelector(sel); }
+  function $$(sel, root){ return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+
+  var reduceMotion = false;
+  try{ reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+
+  /* ==========================================================
+     四、音效与震动
+     ========================================================== */
+  var AC = null;
+
+  function audioCtx(){
+    if (!state.settings.sound) return null;
+    try{
+      if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+      if (AC.state === 'suspended') AC.resume();
+      return AC;
+    }catch(e){ return null; }
+  }
+
+  function beep(freq, dur, type, vol){
+    var ctx = audioCtx();
+    if (!ctx) return;
+    try{
+      var o = ctx.createOscillator();
+      var g = ctx.createGain();
+      o.type = type || 'square';
+      o.frequency.value = freq;
+      o.connect(g); g.connect(ctx.destination);
+      var t = ctx.currentTime;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol || 0.05, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.start(t); o.stop(t + dur + 0.02);
+    }catch(e){}
+  }
+
+  function tickSound(){ beep(760 + Math.random() * 260, 0.045, 'square', 0.028); }
+
+  function winSound(){
+    var notes = [523, 659, 784, 1047];
+    notes.forEach(function(f, i){
+      setTimeout(function(){ beep(f, 0.2, 'triangle', 0.06); }, i * 85);
+    });
+  }
+
+  function vibrate(pattern){
+    if (!state.settings.haptic) return;
+    if (navigator.vibrate){
+      try{ navigator.vibrate(pattern); }catch(e){}
+    }
+  }
+
+  /* ==========================================================
+     五、渲染
+     ========================================================== */
+  var homeCat = 'all';
+  var homeTag = 'all';
+  var menuCat = 'all';
+  var searchText = '';
+
+  function countByCat(cat){
+    if (cat === 'all') return state.dishes.length;
+    return state.dishes.filter(function(d){ return d.cat === cat; }).length;
+  }
+
+  function topDish(){
+    if (!state.history.length) return '—';
+    var map = {};
+    state.history.forEach(function(h){ map[h.name] = (map[h.name] || 0) + 1; });
+    var best = null, n = 0;
+    Object.keys(map).forEach(function(k){
+      if (map[k] > n){ n = map[k]; best = k; }
+    });
+    return best || '—';
+  }
+
+  function timeHintText(){
+    var h = new Date().getHours();
+    if (h >= 5 && h < 10) return '该吃早饭啦';
+    if (h >= 10 && h < 15) return '午饭时间到';
+    if (h >= 15 && h < 21) return '晚饭想吃点啥';
+    return '夜宵也要好好吃';
+  }
+
+  function chipHTML(cat, active){
+    var isAll = cat === 'all';
+    var label = isAll ? '全部' : CAT_MAP[cat].name;
+    var emoji = isAll ? '🍽️' : CAT_MAP[cat].emoji;
+    return '<button class="chip' + (active ? ' is-on' : '') + '" data-cat="' + cat + '">' +
+             emoji + ' ' + label + '<b>' + countByCat(cat) + '</b>' +
+           '</button>';
+  }
+
+  // 口味筛选胶囊
+  function tasteChipHTML(tagId, active){
+    var isAll = tagId === 'all';
+    var label = isAll ? '不限' : TAG_MAP[tagId].name;
+    var emoji = isAll ? '🍽️' : TAG_MAP[tagId].emoji;
+    return '<button class="chip sm' + (active ? ' is-on' : '') + '" data-tag="' + tagId + '">' +
+             emoji + ' ' + label +
+           '</button>';
+  }
+
+  function countByTag(tagId){
+    if (tagId === 'all') return state.dishes.length;
+    return state.dishes.filter(function(d){
+      return (d.tags || []).indexOf(tagId) > -1;
+    }).length;
+  }
+
+  function renderHome(){
+    $('#countAll').textContent = state.dishes.length;
+    $('#timeHint').textContent = timeHintText();
+
+    var cats = ['all','breakfast','lunch','dinner','night'];
+    $('#homeChips').innerHTML = cats.map(function(c){
+      return chipHTML(c, c === homeCat);
+    }).join('');
+
+    // 口味筛选
+    var tags = ['all'].concat(TAGS.map(function(t){ return t.id; }));
+    $('#tasteChips').innerHTML = tags.map(function(t){
+      return tasteChipHTML(t, t === homeTag);
+    }).join('');
+
+    // 上次抽到
+    if (state.history.length){
+      var last = state.history[0];
+      $('#lastCard').style.display = 'flex';
+      $('#lastEmoji').textContent = last.emoji || '🍚';
+      $('#lastName').textContent = last.name;
+      $('#lastCat').textContent = (CAT_MAP[last.cat] || {}).name || '菜品';
+    } else {
+      $('#lastCard').style.display = 'none';
+    }
+
+    // 统计
+    $('#statDraws').textContent = state.draws;
+    $('#statDishes').textContent = state.dishes.length;
+    $('#statTop').textContent = topDish();
+  }
+
+  function filteredDishes(){
+    return state.dishes.filter(function(d){
+      if (menuCat !== 'all' && d.cat !== menuCat) return false;
+      if (searchText && d.name.indexOf(searchText) === -1) return false;
+      return true;
+    });
+  }
+
+  function renderMenu(){
+    var cats = ['all','breakfast','lunch','dinner','night'];
+    $('#menuChips').innerHTML = cats.map(function(c){
+      return chipHTML(c, c === menuCat);
+    }).join('');
+
+    var list = filteredDishes();
+    var box = $('#dishList');
+
+    if (!state.dishes.length){
+      box.innerHTML =
+        '<div class="empty">' +
+          '<span class="big">🍽️</span>' +
+          '<p>菜单还是空的<br>先加两道菜，再让运气替你选</p>' +
+          '<button class="btn-soft" data-act="add">＋ 添加第一道菜</button>' +
+        '</div>';
+      return;
+    }
+
+    if (!list.length){
+      box.innerHTML =
+        '<div class="empty"><span class="big">🔍</span><p>没有找到匹配的菜</p></div>';
+      return;
+    }
+
+    // 按分类排序
+    var order = { breakfast:0, lunch:1, dinner:2, night:3 };
+    list.sort(function(a, b){
+      var da = order[a.cat] - order[b.cat];
+      return da !== 0 ? da : a.name.localeCompare(b.name, 'zh');
+    });
+
+    box.innerHTML = list.map(function(d){
+      var cat = CAT_MAP[d.cat] || { name:'其他', emoji:'🍴' };
+      var dots = '';
+      for (var i = 1; i <= 3; i++){
+        dots += '<i class="' + (i <= d.w ? 'on' : '') + '"></i>';
+      }
+      var wLabel = ['', '偶尔', '正常', '常吃'][d.w] || '正常';
+      var tagsHtml = (d.tags || []).map(function(t){
+        return '<em class="dtag">' + TAG_MAP[t].emoji + TAG_MAP[t].name + '</em>';
+      }).join('');
+      return '<div class="dish" data-id="' + d.id + '">' +
+               '<span class="dish-emoji">' + esc(d.emoji) + '</span>' +
+               '<div class="dish-main">' +
+                 '<strong>' + esc(d.name) + '</strong>' +
+                 '<span class="dish-meta">' + cat.emoji + ' ' + cat.name + tagsHtml +
+                   ' · <span class="dots">' + dots + '</span>' + wLabel +
+                 '</span>' +
+               '</div>' +
+               '<button class="dish-del" data-del="' + d.id + '" aria-label="删除 ' + esc(d.name) + '">✕</button>' +
+             '</div>';
+    }).join('');
+  }
+
+  function renderSettings(){
+    $('#sDraws').textContent = state.draws;
+    $('#sDishes').textContent = state.dishes.length;
+    $('#sTop').textContent = topDish();
+
+    $('#tgSound').setAttribute('aria-pressed', state.settings.sound ? 'true' : 'false');
+    $('#tgHaptic').setAttribute('aria-pressed', state.settings.haptic ? 'true' : 'false');
+    $('#tgRepeat').setAttribute('aria-pressed', state.settings.avoidRepeat ? 'true' : 'false');
+
+    $('#btnSound').textContent = state.settings.sound ? '🔔' : '🔕';
+  }
+
+  function renderAll(){
+    renderHome();
+    renderMenu();
+    renderSettings();
+  }
+
+  /* ==========================================================
+     六、页面切换
+     ========================================================== */
+  function go(view){
+    $$('.tabbar button').forEach(function(b){
+      b.classList.toggle('is-active', b.dataset.view === view);
+    });
+    $$('.view').forEach(function(v){
+      v.classList.toggle('is-active', v.id === 'view-' + view);
+    });
+    $('#fabAdd').classList.toggle('is-show', view === 'menu');
+    try{ window.scrollTo({ top:0, behavior:'smooth' }); }catch(e){ window.scrollTo(0, 0); }
+  }
+
+  /* ==========================================================
+     七、随机抽签
+     ========================================================== */
+  var spinning = false;
+  var pickerCat = 'all';
+  var pickerTag = 'all';
+  var lastChosen = null;
+
+  function pickWeighted(pool){
+    var total = pool.reduce(function(a, d){ return a + (d.w || 1); }, 0);
+    var r = Math.random() * total;
+    for (var i = 0; i < pool.length; i++){
+      r -= (pool[i].w || 1);
+      if (r <= 0) return pool[i];
+    }
+    return pool[pool.length - 1];
+  }
+
+  function getPool(cat, tag){
+    var pool = state.dishes.filter(function(d){
+      if (cat !== 'all' && d.cat !== cat) return false;
+      if (tag && tag !== 'all' && (d.tags || []).indexOf(tag) === -1) return false;
+      return true;
+    });
+    // 避免连续重复
+    if (state.settings.avoidRepeat && pool.length > 1 && state.history.length){
+      var lastName = state.history[0].name;
+      var filtered = pool.filter(function(d){ return d.name !== lastName; });
+      if (filtered.length) pool = filtered;
+    }
+    return pool;
+  }
+
+  function openPicker(){
+    var el = $('#picker');
+    el.classList.add('is-open');
+    el.setAttribute('aria-hidden', 'false');
+    $('#reel').classList.remove('is-done');
+    $('#pickerActions').classList.remove('is-show');
+    $('#pickerKicker').textContent = '命运正在转动…';
+    $('#resultLine').textContent = ' ';
+  }
+
+  function closePicker(){
+    if (spinning) return;            // 转动中不响应关闭，避免抽到一半被误关
+    var el = $('#picker');
+    el.classList.remove('is-open');
+    el.setAttribute('aria-hidden', 'true');
+  }
+
+  function showReel(dish){
+    $('#reelEmoji').textContent = dish.emoji || '🍚';
+    $('#reelName').textContent = dish.name;
+  }
+
+  function draw(cat, tag){
+    if (spinning) return;
+
+    var pool = getPool(cat, tag);
+    if (!pool.length){
+      if (tag && tag !== 'all'){
+        toast('「' + TAG_MAP[tag].name + '」里还没有菜，换个口味或先加两道 🍽️');
+      } else {
+        toast('这个分类还没有菜，先加两道吧 🍽️');
+      }
+      go('menu');
+      return;
+    }
+
+    pickerCat = cat;
+    pickerTag = tag || 'all';
+    spinning = true;
+    openPicker();
+
+    var chosen = pickWeighted(pool);
+    var elapsed = 0;
+    var delay = 50;
+
+    showReel(pool[Math.floor(Math.random() * pool.length)]);
+
+    function tick(){
+      if (elapsed > 1350){
+        settle(chosen);
+        return;
+      }
+      showReel(pool[Math.floor(Math.random() * pool.length)]);
+      tickSound();
+      elapsed += delay;
+      delay *= 1.14;
+      setTimeout(tick, delay);
+    }
+    tick();
+  }
+
+  function settle(dish){
+    spinning = false;
+    lastChosen = dish;
+    showReel(dish);
+    $('#reel').classList.add('is-done');
+    $('#pickerKicker').textContent = '命运的选择是';
+    $('#pickerActions').classList.add('is-show');
+
+    var arr = LINES[dish.cat] || LINES.all;
+    $('#resultLine').textContent = arr[Math.floor(Math.random() * arr.length)];
+
+    // 记录
+    state.history.unshift({
+      name: dish.name,
+      emoji: dish.emoji,
+      cat: dish.cat,
+      t: Date.now()
+    });
+    state.history = state.history.slice(0, 40);
+    state.draws += 1;
+    save();
+
+    winSound();
+    vibrate([18, 40, 18, 40, 70]);
+    burstConfetti();
+
+    renderHome();
+    renderSettings();
+    go('home');
+  }
+
+  /* ==========================================================
+     八、彩带
+     ========================================================== */
+  var cvs = $('#confetti');
+  var cctx = cvs.getContext('2d');
+  var parts = [];
+  var rafId = 0;
+
+  function sizeCanvas(){
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    cvs.width = Math.floor(window.innerWidth * dpr);
+    cvs.height = Math.floor(window.innerHeight * dpr);
+    cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function burstConfetti(){
+    if (reduceMotion) return;
+    try{
+      sizeCanvas();
+      var colors = ['#FF5A3C','#FFB03A','#2FBF8F','#4C8DFF','#FF7AA8','#FFD166'];
+      parts = [];
+      for (var i = 0; i < 110; i++){
+        parts.push({
+          x: window.innerWidth / 2 + (Math.random() - 0.5) * 140,
+          y: window.innerHeight * 0.46 + (Math.random() - 0.5) * 90,
+          vx: (Math.random() - 0.5) * 10,
+          vy: -Math.random() * 11 - 2,
+          g: 0.24 + Math.random() * 0.12,
+          s: 4 + Math.random() * 6,
+          rot: Math.random() * Math.PI,
+          vr: (Math.random() - 0.5) * 0.28,
+          c: colors[(Math.random() * colors.length) | 0],
+          life: 1
+        });
+      }
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(confettiLoop);
+    }catch(e){}
+  }
+
+  function confettiLoop(){
+    cctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    var alive = false;
+
+    for (var i = 0; i < parts.length; i++){
+      var p = parts[i];
+      p.x += p.vx; p.y += p.vy; p.vy += p.g;
+      p.vx *= 0.995; p.rot += p.vr; p.life -= 0.006;
+
+      if (p.life > 0 && p.y < window.innerHeight + 40) alive = true;
+
+      cctx.save();
+      cctx.globalAlpha = Math.max(0, p.life);
+      cctx.translate(p.x, p.y);
+      cctx.rotate(p.rot);
+      cctx.fillStyle = p.c;
+      cctx.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * 0.66);
+      cctx.restore();
+    }
+
+    if (alive){
+      rafId = requestAnimationFrame(confettiLoop);
+    } else {
+      cctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    }
+  }
+
+  /* ==========================================================
+     九、提示条
+     ========================================================== */
+  var toastTimer = 0;
+
+  function toast(msg, action){
+    var el = $('#toast');
+    el.innerHTML = '<span>' + esc(msg) + '</span>' +
+      (action ? '<button type="button" id="toastAct">' + esc(action.label) + '</button>' : '');
+    el.classList.add('is-show');
+
+    if (action){
+      $('#toastAct').addEventListener('click', function(){
+        action.fn();
+        hideToast();
+      });
+    }
+
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, action ? 4200 : 2200);
+  }
+
+  function hideToast(){
+    $('#toast').classList.remove('is-show');
+  }
+
+  /* ==========================================================
+     十、添加 / 编辑 弹层
+     ========================================================== */
+  var editingId = null;
+  var pickEmoji = '🍚';
+  var pickCat = 'lunch';
+  var pickW = 2;
+  var pickTags = [];
+
+  function buildEmojiGrid(){
+    $('#fEmoji').innerHTML = EMOJIS.map(function(e){
+      return '<button type="button" data-emoji="' + e + '">' + e + '</button>';
+    }).join('');
+  }
+
+  function buildCatChips(){
+    $('#fCat').innerHTML = CATS.map(function(c){
+      return '<button type="button" class="chip" data-fcat="' + c.id + '">' +
+               c.emoji + ' ' + c.name + '</button>';
+    }).join('');
+  }
+
+  function buildTagChips(){
+    $('#fTags').innerHTML = TAGS.map(function(t){
+      return '<button type="button" class="chip" data-ftag="' + t.id + '">' +
+               t.emoji + ' ' + t.name + '</button>';
+    }).join('');
+  }
+
+  function buildWeightChips(){
+    var items = [
+      { w:1, t:'偶尔吃' },
+      { w:2, t:'正常' },
+      { w:3, t:'常吃' }
+    ];
+    $('#fWeight').innerHTML = items.map(function(it){
+      return '<button type="button" class="chip" data-fw="' + it.w + '">' + it.t + '</button>';
+    }).join('');
+  }
+
+  function syncSheetSelection(){
+    $$('#fEmoji button').forEach(function(b){
+      b.classList.toggle('is-on', b.dataset.emoji === pickEmoji);
+    });
+    $$('#fCat .chip').forEach(function(b){
+      b.classList.toggle('is-on', b.dataset.fcat === pickCat);
+    });
+    $$('#fTags .chip').forEach(function(b){
+      b.classList.toggle('is-on', pickTags.indexOf(b.dataset.ftag) > -1);
+    });
+    $$('#fWeight .chip').forEach(function(b){
+      b.classList.toggle('is-on', parseInt(b.dataset.fw, 10) === pickW);
+    });
+  }
+
+  function openSheet(dish){
+    editingId = dish ? dish.id : null;
+    $('#sheetTitle').textContent = dish ? '编辑菜品' : '添加一道菜';
+    $('#fName').value = dish ? dish.name : '';
+
+    pickEmoji = dish ? dish.emoji : EMOJIS[0];
+    pickCat = dish ? dish.cat : defaultCatByTime();
+    pickW = dish ? dish.w : 2;
+    pickTags = dish && Array.isArray(dish.tags) ? dish.tags.slice() : [];
+
+    syncSheetSelection();
+
+    var el = $('#sheet');
+    el.classList.add('is-open');
+    el.setAttribute('aria-hidden', 'false');
+    setTimeout(function(){ try{ $('#fName').focus(); }catch(e){} }, 260);
+  }
+
+  function closeSheet(){
+    var el = $('#sheet');
+    el.classList.remove('is-open');
+    el.setAttribute('aria-hidden', 'true');
+    editingId = null;
+  }
+
+  /* 通用弹层开关（原来的添加弹层之外，投票相关弹层也用它） */
+  function openModal(id){
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.classList.add('is-open');
+    el.setAttribute('aria-hidden', 'false');
+  }
+  function closeModal(id){
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove('is-open');
+    el.setAttribute('aria-hidden', 'true');
+  }
+
+  function defaultCatByTime(){
+    var h = new Date().getHours();
+    if (h >= 5 && h < 10) return 'breakfast';
+    if (h >= 10 && h < 15) return 'lunch';
+    if (h >= 15 && h < 21) return 'dinner';
+    return 'night';
+  }
+
+  function saveDish(){
+    var name = $('#fName').value.trim();
+    if (!name){
+      toast('给这道菜起个名字吧');
+      $('#fName').focus();
+      return;
+    }
+    if (name.length > 20) name = name.slice(0, 20);
+
+    // 同名不重复添加（编辑自己时除外）
+    var dup = state.dishes.some(function(x){
+      return x.name === name && x.id !== editingId;
+    });
+    if (dup){
+      toast('菜单里已经有「' + name + '」啦');
+      return;
+    }
+
+    if (editingId){
+      var d = state.dishes.filter(function(x){ return x.id === editingId; })[0];
+      if (d){
+        d.name = name; d.emoji = pickEmoji; d.cat = pickCat; d.w = pickW;
+        d.tags = pickTags.slice();
+      }
+      toast('已更新「' + name + '」');
+    } else {
+      state.dishes.push({
+        id: uid(), name: name, emoji: pickEmoji, cat: pickCat, w: pickW,
+        tags: pickTags.slice()
+      });
+      toast('已添加「' + name + '」');
+    }
+
+    save();
+    closeSheet();
+    renderAll();
+  }
+
+  function deleteDish(id){
+    var idx = -1;
+    for (var i = 0; i < state.dishes.length; i++){
+      if (state.dishes[i].id === id){ idx = i; break; }
+    }
+    if (idx < 0) return;
+
+    var removed = state.dishes.splice(idx, 1)[0];
+    save();
+    renderAll();
+    vibrate(12);
+
+    toast('已删除「' + removed.name + '」', {
+      label: '撤销',
+      fn: function(){
+        state.dishes.splice(idx, 0, removed);
+        save();
+        renderAll();
+        toast('已恢复「' + removed.name + '」');
+      }
+    });
+  }
+
+  /* ==========================================================
+     十一、数据导入导出
+     ========================================================== */
+  function exportJSON(){
+    try{
+      var data = JSON.stringify({
+        app: 'chishenme',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        dishes: state.dishes
+      }, null, 2);
+
+      var blob = new Blob([data], { type:'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      var d = new Date();
+      a.href = url;
+      a.download = '我的菜单_' + d.getFullYear() +
+                   String(d.getMonth() + 1).padStart(2, '0') +
+                   String(d.getDate()).padStart(2, '0') + '.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+      toast('已导出菜单文件');
+    }catch(e){
+      toast('导出失败，换个浏览器试试');
+    }
+  }
+
+  function importJSON(file){
+    var reader = new FileReader();
+    reader.onload = function(){
+      try{
+        var obj = JSON.parse(reader.result);
+        var arr = Array.isArray(obj) ? obj : (obj && obj.dishes);
+        if (!Array.isArray(arr)) throw new Error('格式不对');
+
+        var added = 0;
+        arr.forEach(function(item){
+          if (!item || !item.name) return;
+          var name = String(item.name).slice(0, 20);
+          // 同名不重复添加
+          var exists = state.dishes.some(function(d){ return d.name === name; });
+          if (exists) return;
+          state.dishes.push({
+            id: uid(),
+            name: name,
+            emoji: item.emoji || '🍚',
+            cat: CAT_MAP[item.cat] ? item.cat : 'lunch',
+            w: clamp(parseInt(item.w, 10) || 1, 1, 3),
+            tags: Array.isArray(item.tags)
+                    ? item.tags.filter(function(t){ return !!TAG_MAP[t]; })
+                    : []
+          });
+          added++;
+        });
+
+        save();
+        renderAll();
+        toast(added ? '成功导入 ' + added + ' 道菜' : '没有新的菜品可导入');
+      }catch(e){
+        toast('这个文件读不出来，请选择导出的 JSON');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function addPresets(){
+    var added = 0;
+    PRESETS.forEach(function(p){
+      var exists = state.dishes.some(function(d){ return d.name === p.name; });
+      if (exists) return;
+      state.dishes.push({
+        id: uid(), name:p.name, emoji:p.emoji, cat:p.cat, w:p.w,
+        tags: (p.tags || []).slice()
+      });
+      added++;
+    });
+    save();
+    renderAll();
+    toast(added ? '又给你加了 ' + added + ' 道菜 ✨' : '示例菜单已经在里面啦');
+  }
+
+  function clearDishes(){
+    if (!state.dishes.length){
+      toast('菜单本来就是空的');
+      return;
+    }
+    if (!window.confirm('确定清空全部 ' + state.dishes.length + ' 道菜吗？此操作不可撤销。')) return;
+    state.dishes = [];
+    save();
+    renderAll();
+    toast('菜单已清空');
+  }
+
+  /* ==========================================================
+     十二、摇一摇
+     ========================================================== */
+  var shakeBound = false;
+  var lastShake = 0;
+
+  function bindShake(){
+    if (shakeBound) return;
+    shakeBound = true;
+    window.addEventListener('devicemotion', function(e){
+      var acc = e.accelerationIncludingGravity;
+      if (!acc) return;
+      var mag = Math.sqrt(acc.x * acc.x + acc.y * acc.y + acc.z * acc.z);
+      var now = Date.now();
+      if (mag > 26 && now - lastShake > 1500 && !$('#picker').classList.contains('is-open')){
+        lastShake = now;
+        vibrate(20);
+        draw(homeCat, homeTag);
+      }
+    }, { passive: true });
+  }
+
+  function enableShake(){
+    if (shakeBound){
+      toast('摇一摇已经开启啦，摇一下试试 📱');
+      return;
+    }
+    if (typeof DeviceMotionEvent === 'undefined'){
+      toast('当前设备/浏览器不支持摇一摇');
+      return;
+    }
+    // iOS 13+ 需要用户手势里申请权限
+    if (typeof DeviceMotionEvent.requestPermission === 'function'){
+      DeviceMotionEvent.requestPermission().then(function(res){
+        if (res === 'granted'){
+          bindShake();
+          $('#shakeState').textContent = '已开启 · 摇一摇手机即可抽签';
+          toast('摇一摇已开启');
+        } else {
+          toast('没有拿到运动传感器权限');
+        }
+      }).catch(function(){
+        toast('这个环境不支持摇一摇');
+      });
+    } else {
+      bindShake();
+      $('#shakeState').textContent = '已开启 · 摇一摇手机即可抽签';
+      toast('摇一摇已开启');
+    }
+  }
+
+  /* ==========================================================
+     十二·五、一起去吃：投票（纯前端，链接里带票数）
+     ========================================================== */
+  var currentPoll = null;         // { q, c:[{n,e}], v:[{i,c}] }
+  var myVoteIdx = -1;
+  var myVoterId = getVoterId();
+  var pollSelected = [];          // 发起投票时勾选的菜品 id
+
+  /* 服务器模式：页面旁边起了 server.js 时自动开启实时投票 */
+  var SERVER = { on:false, id:null, es:null };
+
+  // 每次都探一下（成功的 GET，很轻），这样服务临时断过也能自动恢复
+  function detectServer(){
+    if (SERVER.on) return Promise.resolve(true);
+    return fetch('api/health', { cache:'no-store' })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(j){
+        SERVER.on = !!(j && j.app === 'chishenme');
+        return SERVER.on;
+      })
+      .catch(function(){ return false; });
+  }
+
+  /* 服务器返回的数据 → 页面内部结构 */
+  function fromServer(p){
+    var v = [];
+    var votes = p.votes || {};
+    Object.keys(votes).forEach(function(k){ v.push({ i:k, c:votes[k] }); });
+    return { q: p.q, c: p.c, v: v };
+  }
+
+  function pollUrl(){
+    if (SERVER.on && SERVER.id){
+      return location.origin + location.pathname + location.search + '#s=' + SERVER.id;
+    }
+    return pollLink(currentPoll);
+  }
+
+  function getVoterId(){
+    try{
+      var id = localStorage.getItem('chishenme.voter');
+      if (!id){
+        id = Math.random().toString(36).slice(2, 8);
+        localStorage.setItem('chishenme.voter', id);
+      }
+      return id;
+    }catch(e){
+      return 'anon' + Math.random().toString(36).slice(2, 6);
+    }
+  }
+
+  /* ---- base64url 编解码（把中文安全放进链接） ---- */
+  function b64u(str){
+    var bytes = new TextEncoder().encode(str);
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function unb64u(s){
+    s = s.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    var bin = atob(s);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  function encodePoll(p){ return b64u(JSON.stringify(p)); }
+
+  function decodePoll(str){
+    try{
+      var obj = JSON.parse(unb64u(str));
+      if (!obj || !Array.isArray(obj.c) || !obj.c.length) return null;
+
+      // 链接是别人发来的，字段一律先洗一遍再用
+      obj.c = obj.c.slice(0, 8).map(function(x){
+        return {
+          n: String((x && x.n) || '未命名').slice(0, 40),
+          e: String((x && x.e) || '🍽️').slice(0, 8)
+        };
+      });
+      if (!Array.isArray(obj.v)) obj.v = [];
+      obj.v = obj.v.filter(function(v){
+        return v && typeof v.c === 'number' && obj.c[v.c];
+      }).map(function(v){
+        return { i: String(v.i || '').slice(0, 32), c: v.c };
+      });
+      obj.q = String(obj.q || '今天吃什么？').slice(0, 40);
+      return obj;
+    }catch(e){ return null; }
+  }
+
+  function canShareLink(){
+    return location.protocol === 'http:' || location.protocol === 'https:';
+  }
+
+  function pollLink(p){
+    return location.origin + location.pathname + location.search + '#poll=' + encodePoll(p);
+  }
+
+  /* ---- 复制到剪贴板（带降级方案） ---- */
+  function fallbackCopy(text){
+    try{
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    }catch(e){ return false; }
+  }
+
+  function copyText(text){
+    return new Promise(function(resolve){
+      if (navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(
+          function(){ resolve(true); },
+          function(){ resolve(fallbackCopy(text)); }
+        );
+      } else {
+        resolve(fallbackCopy(text));
+      }
+    });
+  }
+
+  /* ---- 统计与渲染 ---- */
+  function pollTally(){
+    var counts = currentPoll.c.map(function(){ return 0; });
+    currentPoll.v.forEach(function(v){
+      if (counts[v.c] !== undefined) counts[v.c] += 1;
+    });
+    return counts;
+  }
+
+  function renderPoll(){
+    if (!currentPoll) return;
+
+    var counts = pollTally();
+    var total = currentPoll.v.length;
+    var live = SERVER.on && SERVER.id;
+    var max = 0;
+    counts.forEach(function(n){ if (n > max) max = n; });
+
+    $('#pollTitle').textContent = currentPoll.q;
+    $('#pollMeta').textContent = (total
+      ? '已有 ' + total + ' 人投票'
+      : '还没有人投票，快把链接发出去') + (live ? ' · 实时同步' : '');
+
+    $('#pollMergeBtn').style.display = live ? 'none' : 'block';
+    $('.poll-tip').textContent = live
+      ? '点一个你想吃的 · 票数实时更新，少数服从多数'
+      : '点一个你想吃的 · 少数服从多数';
+
+    $('#pollList').innerHTML = currentPoll.c.map(function(c, i){
+      var pct = total ? Math.round(counts[i] / total * 100) : 0;
+      var voted = (i === myVoteIdx);
+      return '<button class="poll-item' + (voted ? ' is-voted' : '') + '" data-vote="' + i + '">' +
+               '<span class="pi-emoji">' + esc(c.e || '🍽️') + '</span>' +
+               '<span class="pi-name">' + esc(c.n) + '</span>' +
+               '<span class="pi-count">' + counts[i] + ' 票</span>' +
+               '<span class="pi-bar"><i style="width:' + pct + '%"></i></span>' +
+             '</button>';
+    }).join('');
+
+    var res = $('#pollResult');
+    if (!total){
+      res.style.display = 'none';
+    } else {
+      res.style.display = 'block';
+      var winners = [];
+      counts.forEach(function(n, i){
+        if (n === max && n > 0) winners.push(currentPoll.c[i].n);
+      });
+      if (winners.length > 1){
+        res.innerHTML = '平票：' + winners.map(function(n){ return esc(n); }).join(' / ') +
+                        '（各 ' + max + ' 票）<br>要不让谁再抽一次？';
+      } else {
+        res.innerHTML = '🏆 目前领先：' + esc(winners[0]) + '（' + max + ' 票，占 ' +
+                        Math.round(max / total * 100) + '%）';
+      }
+    }
+
+    var send = $('#pollSendBtn');
+    send.disabled = (myVoteIdx < 0);
+    send.textContent = myVoteIdx < 0 ? '先投一票' : (live ? '分享给朋友' : '发回群里');
+  }
+
+  function openPollPage(p){
+    currentPoll = p;
+    myVoteIdx = -1;
+    for (var i = 0; i < p.v.length; i++){
+      if (p.v[i].i === myVoterId){ myVoteIdx = p.v[i].c; break; }
+    }
+    var el = $('#pollPage');
+    el.classList.add('is-open');
+    el.setAttribute('aria-hidden', 'false');
+    syncPollHash();
+    renderPoll();
+  }
+
+  /* 让地址栏始终带上当前投票，刷新也不会丢 */
+  function syncPollHash(){
+    if (!currentPoll) return;
+    try{
+      var hash = (SERVER.on && SERVER.id)
+        ? '#s=' + SERVER.id
+        : '#poll=' + encodePoll(currentPoll);
+      history.replaceState(null, '', location.pathname + location.search + hash);
+    }catch(e){}
+  }
+
+  function closePollPage(){
+    var el = $('#pollPage');
+    el.classList.remove('is-open');
+    el.setAttribute('aria-hidden', 'true');
+    closeSubscription();
+    SERVER.id = null;
+    // 清掉地址栏里的 #poll / #s，避免刷新时又跳回投票
+    try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+  }
+
+  /* ---- 实时订阅（服务器模式） ---- */
+  function subscribePoll(id){
+    closeSubscription();
+    if (!window.EventSource){ return; }
+    try{
+      var es = new EventSource('api/poll/' + id + '/events');
+      SERVER.es = es;
+      es.onmessage = function(e){
+        try{
+          var p = JSON.parse(e.data);
+          currentPoll = fromServer(p);
+          renderPoll();
+        }catch(err){}
+      };
+      es.onerror = function(){
+        // 浏览器会自动重连，这里只把"实时"标记交给下次推送恢复
+      };
+    }catch(e){}
+  }
+
+  function closeSubscription(){
+    if (SERVER.es){
+      try{ SERVER.es.close(); }catch(e){}
+      SERVER.es = null;
+    }
+  }
+
+  function votePoll(idx){
+    if (!currentPoll) return;
+    myVoteIdx = idx;
+
+    // 本地先更新，界面立刻有反馈
+    currentPoll.v = currentPoll.v.filter(function(v){ return v.i !== myVoterId; });
+    currentPoll.v.push({ i: myVoterId, c: idx });
+    tickSound();
+    vibrate(12);
+    renderPoll();
+
+    if (SERVER.on && SERVER.id){
+      // 实时模式：把票发给服务器，其他人那边会自动刷新
+      fetch('api/poll/' + SERVER.id + '/vote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ voterId: myVoterId, choice: idx })
+      }).then(function(r){ return r.json(); })
+        .then(function(j){
+          if (j && j.ok){
+            currentPoll = fromServer(j.poll);
+            renderPoll();
+          }
+        })
+        .catch(function(){
+          toast('网络不太行，这一票可能没同步上');
+        });
+    } else {
+      syncPollHash();   // 链接模式：把票写进地址栏
+    }
+  }
+
+  /* ---- 分享 ---- */
+  function sharePoll(){
+    if (!currentPoll) return;
+    if (!canShareLink()){
+      toast('这个页面是本地文件打开的，生成的链接朋友打不开；部署到网上后再分享');
+      return;
+    }
+    var url = pollUrl();
+    if (navigator.share){
+      try{
+        navigator.share({
+          title: '今天吃什么？',
+          text: '帮我投一票，少数服从多数',
+          url: url
+        }).catch(function(err){
+          // 用户取消就安静结束，其他失败就退回"复制链接"
+          if (err && err.name === 'AbortError') return;
+          copyText(url).then(function(ok){
+            toast(ok ? '链接已复制，发到群里吧' : '分享失败，请手动复制地址栏链接');
+          });
+        });
+        return;
+      }catch(e){ /* 某些浏览器会同步抛错，往下走复制方案 */ }
+    }
+    copyText(url).then(function(ok){
+      var live = SERVER.on && SERVER.id;
+      toast(ok
+        ? (live ? '链接已复制，大家投票会实时同步' : '投票链接已复制，发到群里吧')
+        : '复制失败，请手动复制地址栏链接');
+    });
+  }
+
+  /* ---- 发起投票 ---- */
+  function openPollSheet(){
+    pollSelected = [];
+    var pool = state.dishes.filter(function(d){
+      if (homeCat !== 'all' && d.cat !== homeCat) return false;
+      if (homeTag !== 'all' && (d.tags || []).indexOf(homeTag) === -1) return false;
+      return true;
+    });
+    pool.slice(0, 6).forEach(function(d){ pollSelected.push(d.id); });
+
+    renderPickList();
+    openModal('pollSheet');
+  }
+
+  function renderPickList(){
+    if (!state.dishes.length){
+      $('#pollPickList').innerHTML =
+        '<div class="sheet-desc">菜单还是空的，先添加几道菜再来发起投票吧。</div>';
+      return;
+    }
+    $('#pollPickList').innerHTML = state.dishes.map(function(d){
+      var on = pollSelected.indexOf(d.id) > -1;
+      return '<div class="pick-row' + (on ? ' is-on' : '') + '" data-pick="' + d.id + '">' +
+               '<span class="p-emoji">' + esc(d.emoji) + '</span>' +
+               '<span class="p-name">' + esc(d.name) + '</span>' +
+               '<span class="p-check">✓</span>' +
+             '</div>';
+    }).join('');
+  }
+
+  function togglePick(id){
+    var i = pollSelected.indexOf(id);
+    if (i > -1){
+      pollSelected.splice(i, 1);
+    } else {
+      if (pollSelected.length >= 8){
+        toast('最多选 8 道，够大家投的了');
+        return;
+      }
+      pollSelected.push(id);
+    }
+    renderPickList();
+  }
+
+  function createPoll(){
+    if (!state.dishes.length){ toast('先添加几道菜吧'); return; }
+    if (pollSelected.length < 2){ toast('至少选 2 道菜才能投票'); return; }
+
+    var cands = pollSelected.map(function(id){
+      var d = state.dishes.filter(function(x){ return x.id === id; })[0];
+      return d ? { n: d.name, e: d.emoji } : null;
+    }).filter(function(x){ return !!x; });
+
+    if (cands.length < 2){ toast('至少选 2 道菜才能投票'); return; }
+
+    var p = { q: '今天吃什么？', c: cands, v: [] };
+    closeModal('pollSheet');
+
+    // 探测一下有没有实时服务，有就建在服务器上，没有就用链接模式
+    detectServer().then(function(){ createPollNow(cands, p); });
+  }
+
+  function createPollNow(cands, localPoll){
+    if (!SERVER.on){
+      openPollPage(localPoll);      // 链接模式
+      return;
+    }
+    fetch('api/poll', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ q: '今天吃什么？', c: cands })
+    }).then(function(r){ return r.json(); })
+      .then(function(j){
+        if (!j || !j.ok) throw new Error('create failed');
+        SERVER.id = j.id;
+        openPollPage(fromServer(j.poll));
+        subscribePoll(j.id);
+        toast('实时投票已创建，链接发出去就能同步了');
+      })
+      .catch(function(){
+        toast('服务器没连上，已退回链接模式');
+        SERVER.on = false;
+        openPollPage(localPoll);
+      });
+  }
+
+  /* ---- 汇总朋友发回的投票 ---- */
+  function sameCandidates(a, b){
+    if (a.c.length !== b.c.length) return false;
+    for (var i = 0; i < a.c.length; i++){
+      if (a.c[i].n !== b.c[i].n) return false;
+    }
+    return true;
+  }
+
+  function extractPayload(line){
+    line = String(line || '').trim();
+    if (!line) return null;
+    var i = line.indexOf('#poll=');
+    if (i > -1) line = line.slice(i + 6);
+    line = line.split('&')[0];
+    return decodePoll(line);
+  }
+
+  function openMergeSheet(){
+    $('#mergeInput').value = '';
+    openModal('mergeSheet');
+  }
+
+  function mergePolls(){
+    var text = $('#mergeInput').value || '';
+    var lines = text.split(/[\r\n]+/);
+    var target = currentPoll;
+    var parsed = 0, conflicts = 0;
+
+    lines.forEach(function(line){
+      var p = extractPayload(line);
+      if (!p) return;
+      parsed++;
+
+      if (!target){
+        target = p;
+        return;
+      }
+      if (!sameCandidates(target, p)){
+        conflicts++;
+        return;
+      }
+      // 按 voterId 合并，同一个人改票以最新为准
+      var map = {};
+      target.v.forEach(function(v){ map[v.i] = v.c; });
+      p.v.forEach(function(v){ map[v.i] = v.c; });
+      target.v = Object.keys(map).map(function(k){ return { i:k, c: map[k] }; });
+    });
+
+    if (!parsed){
+      toast('没识别到投票链接，检查一下粘贴内容');
+      return;
+    }
+
+    closeModal('mergeSheet');
+
+    if (!currentPoll){
+      openPollPage(target);
+      toast('已打开汇总结果');
+      return;
+    }
+
+    currentPoll = target;
+    myVoteIdx = -1;
+    for (var i = 0; i < target.v.length; i++){
+      if (target.v[i].i === myVoterId){ myVoteIdx = target.v[i].c; break; }
+    }
+    syncPollHash();
+    renderPoll();
+
+    if (conflicts){
+      toast('已汇总 ' + parsed + ' 条，跳过 ' + conflicts + ' 条选项不一致的');
+    } else {
+      toast('已汇总，共 ' + target.v.length + ' 人投票');
+    }
+  }
+
+  /* ---- 打开服务器上的投票 ---- */
+  function openServerPoll(id){
+    fetch('api/poll/' + id)
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if (!j || !j.ok) throw new Error('not found');
+        SERVER.id = id;
+        openPollPage(fromServer(j.poll));
+        subscribePoll(id);
+      })
+      .catch(function(){
+        toast('这个投票不存在或已经过期了');
+      });
+  }
+
+  /* ---- 页面带 #poll= / #s= 直接进入投票 ---- */
+  (function pollFromHash(){
+    var h = location.hash || '';
+
+    if (h.indexOf('#poll=') === 0){
+      var p = decodePoll(h.slice(6));
+      if (p) openPollPage(p);
+      return;
+    }
+
+    if (h.indexOf('#s=') === 0){
+      var id = h.slice(3).replace(/[^a-z0-9]/g, '');
+      if (!id) return;
+      detectServer().then(function(ok){
+        if (!ok){
+          toast('这个投票需要连上服务器才能打开，请确认服务已启动');
+          return;
+        }
+        openServerPoll(id);
+      });
+    }
+  })();
+
+  /* ==========================================================
+     十三、事件绑定
+     ========================================================== */
+  // 底部导航
+  $$('.tabbar button').forEach(function(b){
+    b.addEventListener('click', function(){ go(b.dataset.view); });
+  });
+
+  // 转盘
+  $('#wheelBtn').addEventListener('click', function(){
+    var btn = this;
+    if (btn.classList.contains('spin') || spinning) return;
+    btn.classList.add('spin');
+    tickSound();
+    vibrate(10);
+    setTimeout(function(){
+      btn.classList.remove('spin');
+      draw(homeCat, homeTag);
+    }, 720);
+  });
+
+  // 首页分类
+  $('#homeChips').addEventListener('click', function(e){
+    var b = e.target.closest('.chip');
+    if (!b) return;
+    homeCat = b.dataset.cat;
+    renderHome();
+    updateWheelHint();
+  });
+
+  // 口味筛选
+  $('#tasteChips').addEventListener('click', function(e){
+    var b = e.target.closest('.chip');
+    if (!b) return;
+    homeTag = b.dataset.tag;
+    renderHome();
+    updateWheelHint();
+  });
+
+  // 菜单分类
+  $('#menuChips').addEventListener('click', function(e){
+    var b = e.target.closest('.chip');
+    if (!b) return;
+    menuCat = b.dataset.cat;
+    renderMenu();
+  });
+
+  // 搜索
+  $('#searchInput').addEventListener('input', function(){
+    searchText = this.value.trim();
+    renderMenu();
+  });
+
+  // 列表：点击编辑、删除、空状态添加
+  $('#dishList').addEventListener('click', function(e){
+    var del = e.target.closest('[data-del]');
+    if (del){
+      e.stopPropagation();
+      deleteDish(del.dataset.del);
+      return;
+    }
+    var row = e.target.closest('.dish');
+    if (row){
+      var d = state.dishes.filter(function(x){ return x.id === row.dataset.id; })[0];
+      if (d) openSheet(d);
+      return;
+    }
+    var addBtn = e.target.closest('[data-act="add"]');
+    if (addBtn) openSheet(null);
+  });
+
+  // 添加 / 编辑 弹层
+  $('#btnAddTop').addEventListener('click', function(){ openSheet(null); });
+  $('#fabAdd').addEventListener('click', function(){ openSheet(null); });
+  $('#sheetCancel').addEventListener('click', closeSheet);
+  $('#sheetSave').addEventListener('click', saveDish);
+
+  $('#fEmoji').addEventListener('click', function(e){
+    var b = e.target.closest('[data-emoji]');
+    if (!b) return;
+    pickEmoji = b.dataset.emoji;
+    syncSheetSelection();
+  });
+
+  $('#fCat').addEventListener('click', function(e){
+    var b = e.target.closest('[data-fcat]');
+    if (!b) return;
+    pickCat = b.dataset.fcat;
+    syncSheetSelection();
+  });
+
+  $('#fTags').addEventListener('click', function(e){
+    var b = e.target.closest('[data-ftag]');
+    if (!b) return;
+    var id = b.dataset.ftag;
+    var i = pickTags.indexOf(id);
+    if (i > -1) pickTags.splice(i, 1);
+    else pickTags.push(id);
+    syncSheetSelection();
+  });
+
+  $('#fWeight').addEventListener('click', function(e){
+    var b = e.target.closest('[data-fw]');
+    if (!b) return;
+    pickW = parseInt(b.dataset.fw, 10);
+    syncSheetSelection();
+  });
+
+  // 抽签浮层
+  $('#pickerClose').addEventListener('click', closePicker);
+  $('#btnAgain').addEventListener('click', function(){
+    if (spinning) return;
+    draw(pickerCat, pickerTag);
+  });
+  $('#btnAccept').addEventListener('click', function(){
+    var name = lastChosen ? lastChosen.name : '';
+    closePicker();
+    if (name) toast('开吃！「' + name + '」🍽️');
+  });
+
+  // 点击遮罩关闭
+  document.addEventListener('click', function(e){
+    var t = e.target;
+    if (!t || !t.dataset || !t.dataset.close) return;
+    var id = t.dataset.close;
+    if (id === 'picker') closePicker();
+    else if (id === 'sheet') closeSheet();
+    else closeModal(id);
+  });
+
+  /* ---- 一起去吃：投票相关绑定 ---- */
+  $('#btnStartPoll').addEventListener('click', openPollSheet);
+
+  $('#pollPickList').addEventListener('click', function(e){
+    var row = e.target.closest('[data-pick]');
+    if (row) togglePick(row.dataset.pick);
+  });
+  $('#pollPickCancel').addEventListener('click', function(){ closeModal('pollSheet'); });
+  $('#pollPickGo').addEventListener('click', createPoll);
+
+  $('#pollClose').addEventListener('click', closePollPage);
+  $('#pollShareTop').addEventListener('click', sharePoll);
+  $('#pollSendBtn').addEventListener('click', function(){
+    if (myVoteIdx < 0){ toast('先选一个想吃的吧'); return; }
+    sharePoll();
+  });
+  $('#pollMergeBtn').addEventListener('click', openMergeSheet);
+
+  $('#pollList').addEventListener('click', function(e){
+    var b = e.target.closest('[data-vote]');
+    if (!b) return;
+    votePoll(parseInt(b.dataset.vote, 10));
+  });
+
+  $('#mergeCancel').addEventListener('click', function(){ closeModal('mergeSheet'); });
+  $('#mergeGo').addEventListener('click', mergePolls);
+
+  // 菜单页抽取按钮
+  $('#btnDrawMenu').addEventListener('click', function(){
+    draw(menuCat, 'all');
+  });
+
+  // 设置项
+  $('#tgSound').addEventListener('click', function(){
+    state.settings.sound = !state.settings.sound;
+    save();
+    renderSettings();
+    if (state.settings.sound) tickSound();
+  });
+  $('#tgHaptic').addEventListener('click', function(){
+    state.settings.haptic = !state.settings.haptic;
+    save();
+    renderSettings();
+    if (state.settings.haptic) vibrate(18);
+  });
+  $('#tgRepeat').addEventListener('click', function(){
+    state.settings.avoidRepeat = !state.settings.avoidRepeat;
+    save();
+    renderSettings();
+    toast(state.settings.avoidRepeat ? '不会再连续抽到同一道菜' : '允许连续抽到同一道菜');
+  });
+  $('#btnShake').addEventListener('click', enableShake);
+
+  // 顶栏音效快捷键
+  $('#btnSound').addEventListener('click', function(){
+    state.settings.sound = !state.settings.sound;
+    save();
+    renderSettings();
+    if (state.settings.sound) tickSound();
+    toast(state.settings.sound ? '音效已开启' : '音效已关闭');
+  });
+
+  // 数据
+  $('#btnExport').addEventListener('click', exportJSON);
+  $('#btnImport').addEventListener('click', function(){ $('#fileImport').click(); });
+  $('#fileImport').addEventListener('change', function(){
+    var f = this.files && this.files[0];
+    if (f) importJSON(f);
+    this.value = '';
+  });
+  $('#btnPreset').addEventListener('click', addPresets);
+  $('#btnClear').addEventListener('click', clearDishes);
+
+  // 键盘可访问性：Enter / Space 触发设置行
+  $$('[role="button"]').forEach(function(el){
+    el.addEventListener('keydown', function(e){
+      if (e.key === 'Enter' || e.key === ' '){
+        e.preventDefault();
+        el.click();
+      }
+    });
+  });
+
+  // Esc 关闭浮层
+  document.addEventListener('keydown', function(e){
+    if (e.key !== 'Escape') return;
+    if ($('#sheet').classList.contains('is-open')) closeSheet();
+    if ($('#picker').classList.contains('is-open') && !spinning) closePicker();
+    if ($('#pollPage').classList.contains('is-open')) closePollPage();
+    closeModal('pollSheet');
+    closeModal('mergeSheet');
+  });
+
+  /* ==========================================================
+     十四、轮盘提示文字 & 初始化
+     ========================================================== */
+  function updateWheelHint(){
+    var txt;
+    if (homeCat === 'all' && homeTag === 'all'){
+      txt = '轻点圆盘，从全部菜品里抽';
+    } else if (homeCat === 'all'){
+      txt = '轻点圆盘，只抽「' + TAG_MAP[homeTag].name + '」的';
+    } else if (homeTag === 'all'){
+      txt = '轻点圆盘，只抽「' + CAT_MAP[homeCat].name + '」';
+    } else {
+      txt = '轻点圆盘，只抽「' + CAT_MAP[homeCat].name + ' · ' + TAG_MAP[homeTag].name + '」';
+    }
+    $('#wheelHint').textContent = txt;
+    $('#wheelFace').textContent = homeCat === 'all' ? '🎲' : CAT_MAP[homeCat].emoji;
+  }
+
+  buildEmojiGrid();
+  buildCatChips();
+  buildTagChips();
+  buildWeightChips();
+  renderAll();
+  updateWheelHint();
+  go('home');
+
+  // 首次进入（本地还没有数据）先把示例菜单落盘
+  if (!loadedState) save();
+})();
+</script>
+</body>
+</html>
